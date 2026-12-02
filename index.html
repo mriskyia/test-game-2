@@ -1,0 +1,973 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Castle of Shadow Web</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      :root{
+        --bg:#e8e2d4; --panel:#f5f0e4; --ink:#241d12; --muted:#6b5f49;
+        --line:#c9bb9c; --accent:#b4551d; --accent-ink:#fff7ea;
+        --gold:#c9971c; --danger:#a12622;
+        --stage:#0d0b12;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#141118; --panel:#1e1926; --ink:#efe7d6; --muted:#b3a68c;
+          --line:#3d3349; --accent:#e07b39; --accent-ink:#1c1005;
+          --gold:#e3b83c; --danger:#e2605c;
+        }
+      }
+      *{ box-sizing:border-box; }
+      html,body{ margin:0; padding:0; }
+      body{
+        background:var(--bg); color:var(--ink);
+        font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;
+        -webkit-tap-highlight-color:transparent;
+      }
+      .wrap{ max-width:860px; margin:0 auto; padding:12px 12px 28px; }
+      h1{
+        font-family:Georgia,"Times New Roman",serif; font-weight:700;
+        font-size:clamp(22px,5.4vw,34px); margin:6px 0 2px; letter-spacing:.01em;
+      }
+      .sub{ color:var(--muted); margin:0 0 12px; font-size:14px; line-height:1.45; }
+
+      /* ---------- HUD ---------- */
+      .hud{
+        display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+        background:var(--panel); border:1px solid var(--line); border-radius:10px;
+        padding:8px 10px; margin-bottom:10px;
+      }
+      .hud .stat{ font-size:13px; color:var(--muted); }
+      .hud .stat b{ color:var(--ink); font-size:14px; }
+      .hud .spacer{ flex:1; }
+      .hbtn{
+        border:1px solid var(--line); background:transparent; color:var(--ink);
+        border-radius:8px; padding:6px 12px; font-size:13px; font-weight:600;
+        cursor:pointer; min-height:36px;
+      }
+      .hbtn:active{ transform:translateY(1px); }
+      .hbtn.primary{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+      .hbtn:disabled{ opacity:.4; cursor:default; }
+      .keyico{ display:inline-block; min-width:20px; text-align:center; }
+
+      /* ---------- Stage ---------- */
+      .stage{
+        position:relative; background:var(--stage); border-radius:12px;
+        overflow:hidden; border:1px solid var(--line);
+        aspect-ratio: 720 / 900; margin:0 auto; width:min(100%, 64vh);
+      }
+      canvas#game{ display:block; width:100%; height:100%; touch-action:none; }
+      canvas#minimap{
+        position:absolute; top:8px; right:8px; width:132px; height:96px;
+        background:rgba(8,6,14,.72); border:1px solid rgba(230,200,130,.35);
+        border-radius:8px; pointer-events:none;
+      }
+      .overlay{
+        position:absolute; inset:0; display:flex; flex-direction:column;
+        align-items:center; justify-content:flex-start; text-align:center;
+        background:rgba(7,5,12,.86); color:#f3ead2; padding:20px; gap:10px;
+        z-index:5; overflow-y:auto;
+      }
+      .overlay[hidden]{ display:none; }
+      .overlay > :first-child{ margin-top:auto; }
+      .overlay > :last-child{ margin-bottom:auto; }
+      .overlay h2{ font-family:Georgia,serif; margin:0; font-size:clamp(22px,6vw,32px); }
+      .overlay p{ margin:0; max-width:44ch; line-height:1.55; font-size:14.5px; color:#d9cdb0; }
+      .overlay .row{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:6px; }
+      .bigbtn{
+        background:var(--accent); color:#fff7ea; border:none; border-radius:10px;
+        padding:12px 22px; font-size:16px; font-weight:700; cursor:pointer; min-height:48px;
+      }
+      .ghostbtn{
+        background:transparent; color:#f3ead2; border:1px solid #8a7a55; border-radius:10px;
+        padding:12px 18px; font-size:15px; font-weight:600; cursor:pointer; min-height:48px;
+      }
+      .lvlgrid{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+      .lvlcard{
+        background:#1d1826; border:1px solid #55496e; color:#f3ead2; border-radius:10px;
+        padding:10px 14px; cursor:pointer; min-width:200px; text-align:left; min-height:48px;
+      }
+      .lvlcard b{ display:block; font-family:Georgia,serif; font-size:17px; margin-bottom:4px; }
+      .lvlcard span{ font-size:12.5px; color:#c9bb9c; line-height:1.4; display:block; }
+      .howto{ text-align:left; max-width:52ch; font-size:13.5px; line-height:1.65; color:#d9cdb0; }
+      .howto b{ color:#f3ead2; }
+
+      /* ---------- Message bar ---------- */
+      .msgbar{
+        margin-top:10px; background:var(--panel); border:1px solid var(--line);
+        border-left:4px solid var(--gold); border-radius:8px; padding:10px 12px;
+        font-size:14.5px; line-height:1.5; min-height:44px;
+      }
+      .msgbar .who{ font-weight:700; color:var(--accent); }
+
+      /* ---------- Touch controls ---------- */
+      .controls{
+        margin-top:10px; display:flex; justify-content:space-between; align-items:flex-end; gap:10px;
+      }
+      .cluster{ display:flex; gap:8px; align-items:center; }
+      .cbtn{
+        width:60px; height:60px; border-radius:50%; border:1px solid var(--line);
+        background:var(--panel); color:var(--ink); font-size:22px; font-weight:700;
+        cursor:pointer; user-select:none; -webkit-user-select:none; touch-action:none;
+        display:flex; align-items:center; justify-content:center;
+      }
+      .cbtn:active,.cbtn.held{ background:var(--accent); color:var(--accent-ink); }
+      .cbtn.wide{ width:auto; border-radius:30px; padding:0 18px; font-size:14px; letter-spacing:.04em; }
+      .cbtn.jump{ width:72px; height:72px; font-size:15px; }
+      .kbd-hint{ text-align:center; color:var(--muted); font-size:12.5px; margin-top:10px; line-height:1.6; }
+      @media (max-width:520px){
+        .overlay{ padding:14px; gap:8px; }
+        .overlay h2{ font-size:23px; }
+        .overlay p{ font-size:13.5px; }
+        .howto{ font-size:12.5px; line-height:1.55; }
+      }
+      @media (hover:hover) and (pointer:fine){ .controls{ opacity:.92; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Castle of Shadow — Rekonstruksi Web</h1>
+      <p class="sub">Kabur dari kastel bayangan, ruangan demi ruangan. Cari pintu tersembunyi, ambil kunci, hindari jebakan dan penghuni gelapnya. Bisa <b>double jump</b> dan selalu bisa <b>kembali ke ruangan sebelumnya</b>.</p>
+
+      <div class="hud" role="toolbar" aria-label="Kontrol permainan">
+        <span class="stat">Level <b id="hudLevel">—</b></span>
+        <span class="stat">Ruangan <b id="hudRoom">—</b></span>
+        <span class="stat">Kunci <b class="keyico" id="hudKeys">—</b></span>
+        <span class="stat">Langkah <b id="hudSteps">0</b></span>
+        <span class="stat">Gugur <b id="hudDeaths">0</b></span>
+        <span class="spacer"></span>
+        <button class="hbtn" id="btnBack" disabled>⟵ Ruangan Sebelumnya</button>
+        <button class="hbtn" id="btnRestart">Ulang Level</button>
+        <button class="hbtn" id="btnSound">Suara: Nyala</button>
+        <button class="hbtn primary" id="btnMenu">Pilih Level</button>
+      </div>
+
+      <div class="stage" id="stage">
+        <canvas id="game" width="720" height="900"></canvas>
+        <canvas id="minimap" width="264" height="192"></canvas>
+
+        <div class="overlay" id="ovMenu">
+          <h2>Castle of Shadow</h2>
+          <p>Rekonstruksi web dari game Unity <i>Castle of Shadow</i> — graf ruangannya mengikuti struktur data level asli (kolom RM_UP/DN/LT/RT/SEARCH/ACTION), dengan visual &amp; pesan baru.</p>
+          <div class="lvlgrid">
+            <button class="lvlcard" data-level="0"><b>Level 1 · Latihan Pelarian</b><span>5 ruangan. Belajar bergerak, double jump, mencari kunci, dan membuka pintu terkunci.</span></button>
+            <button class="lvlcard" data-level="1"><b>Level 2 · Kastel Bayangan</b><span>12 ruangan. Pintu rahasia, tuas gerbang, ruang berduri, dan Gerbang Emas menuju fajar.</span></button>
+          </div>
+          <div class="howto">
+            <b>Cara main:</b> ◀ ▶ / A D bergerak · Space / W lompat (2× = double jump) · S / ▼ pintu bawah · E / CARI mencari &amp; interaksi · B kembali. Di HP: tombol di bawah layar, atau swipe — atas lompat, bawah pintu bawah, samping berlari.
+          </div>
+        </div>
+
+        <div class="overlay" id="ovDeath" hidden>
+          <h2 id="deathTitle">Kau Gugur…</h2>
+          <p id="deathText">Bayangan menelanmu.</p>
+          <div class="row">
+            <button class="bigbtn" id="btnRespawn">Bangkit di Ruangan Ini</button>
+            <button class="ghostbtn" id="btnDeathRestart">Ulang dari Awal Level</button>
+          </div>
+        </div>
+
+        <div class="overlay" id="ovWin" hidden>
+          <h2>Berhasil Kabur! 🌅</h2>
+          <p id="winText">Kau menembus gerbang dan menyambut cahaya fajar.</p>
+          <div class="row">
+            <button class="bigbtn" id="btnNextLevel">Level Berikutnya</button>
+            <button class="ghostbtn" id="btnWinMenu">Pilih Level</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="msgbar" id="msgbar"><span class="who">Penjaga Gerbang:</span> <span id="msgText">Pilih level untuk mulai.</span></div>
+
+      <div class="controls" aria-label="Tombol sentuh">
+        <div class="cluster">
+          <button class="cbtn" id="btnLeft" aria-label="Kiri">◀</button>
+          <button class="cbtn" id="btnDown" aria-label="Turun / masuk pintu bawah">▼</button>
+          <button class="cbtn" id="btnRight" aria-label="Kanan">▶</button>
+        </div>
+        <div class="cluster">
+          <button class="cbtn wide" id="btnSearch">CARI</button>
+          <button class="cbtn jump" id="btnJump">LOMPAT</button>
+        </div>
+      </div>
+      <p class="kbd-hint">Keyboard: ◀ ▶ / A D bergerak · Space / W lompat ×2 · S / ▼ pintu bawah · E cari/interaksi · B kembali · R ulang level</p>
+    </div>
+
+    <script>
+    "use strict";
+    /* =========================================================
+       Castle of Shadow — web reconstruction
+       Room graphs below mirror the original CSV columns:
+       LVL_NO, RM_NO, RM_UP, RM_DN, RM_LT, RM_RT, RM_SND,
+       RM_ACTION, RM_SEARCH, RM_MSG
+       Door cell encoding:  0 = tidak ada pintu
+                            n = pintu ke ruangan n
+                            nL:kunci = pintu terkunci, butuh item kunci
+       RM_SEARCH encoding:  kunci:nama | pintu:arah:n | jimat | petunjuk
+       RM_ACTION encoding:  tuas:namaGerbang (membuka kunci pintu berlabel itu)
+       ========================================================= */
+    var CSV_LEVELS = [
+    { name:"Level 1 · Latihan Pelarian", csv:
+"LVL_NO,RM_NO,RM_UP,RM_DN,RM_LT,RM_RT,RM_SND,RM_ACTION,RM_SEARCH,RM_MSG\n"+
+"1,1,0,0,0,2,angin,,,Selamat datang di sel bawah kastel. Berjalanlah ke pintu kanan. Tekan lompat dua kali untuk double jump melewati rintangan.\n"+
+"1,2,0,6,1,3,angin,,kunci:perunggu,Ruangan arsip tua. Debu dan rak roboh di mana-mana. Coba CARI (tombol CARI / E) — kadang ada yang tersembunyi di sini. Hati-hati dengan lubang ke ruang bawah.\n"+
+"1,3,4L:perunggu,0,2,0,tetes,,,Koridor berduri. Pintu ke atas terkunci gembok perunggu. Duri di lantai tidak kenal ampun — lompatlah di atasnya.\n"+
+"1,4,0,3,0,5,angin,,,Menara kecil. Pintu fajar sudah dekat, di sebelah kanan.\n"+
+"1,5,0,0,4,0,fajar,,,WIN\n"+
+"1,6,2,0,0,0,geram,,,,Sarang penghuni gelap! Makhluk itu berpatroli di lantai. Menyentuhnya berarti gugur. Segera naik kembali lewat pintu atas.\n"
+    },
+    { name:"Level 2 · Kastel Bayangan", csv:
+"LVL_NO,RM_NO,RM_UP,RM_DN,RM_LT,RM_RT,RM_SND,RM_ACTION,RM_SEARCH,RM_MSG\n"+
+"2,1,0,0,0,2,angin,,,Gerbang luar kastel. Malam pekat, tapi jalan masuk hanya lewat pintu kanan.\n"+
+"2,2,6,0,1,3,angin,,,Aula pilar. Ada tangga ke ruangan atas, dan koridor lanjut ke kanan.\n"+
+"2,3,0,8,2,4,tetes,,,Koridor runtuh berduri. Di bawahnya ada ruang tua. Ke kanan: ruang perbendaharaan yang dijaga.\n"+
+"2,4,0,0,3,0,geram,,,,Perbendaharaan. Kunci Emas berkilau di atas rak — tapi penghuni gelap berpatroli di bawahnya. Ambil dengan hati-hati!\n"+
+"2,6,0,2,0,7,angin,,,Perpustakaan atas. Sunyi, berdebu, dan penuh lorong.\n"+
+"2,7,0,9,6,0,angin,,pintu:rt:11,Ruang baca timur. Rasanya ada angin dari balik rak buku kanan… coba CARI di sini. Ada juga jalan turun.\n"+
+"2,8,3,0,0,0,tetes,tuas:gerbang10,,Ruang mesin tua berduri. Tuas berkarat di panggung tengah — tarik dengan CARI/E untuk membuka Gerbang 10.\n"+
+"2,9,7,0,0,10,angin,,,Lorong bawah. Ke kanan menuju ruang gerbang.\n"+
+"2,10,0,0,9,12L:emas,angin,,,,Ruang Gerbang Emas. Pintu kanan butuh Kunci Emas, dan mekanismenya dikunci tuas di ruang mesin.\n"+
+"2,11,0,0,7,0,fajar,,jimat,Ruang rahasia di balik rak buku! Ada jimat cahaya di sini — ambil dengan CARI. Jimat melindungimu dari satu kematian.\n"+
+"2,12,0,0,10,0,fajar,,,WIN\n"
+    }];
+
+    /* Layout pelengkap (bukan dari CSV): platform, duri, monster, posisi peta */
+    var LAYOUTS = {
+      "1-1":{ plats:[[300,648,130,14]], spikes:[], monsters:[] },
+      "1-2":{ plats:[[170,652,110,14],[440,566,110,14]], spikes:[], monsters:[] },
+      "1-3":{ plats:[[92,652,96,14],[232,542,96,14],[372,432,96,14],[252,322,96,14]], spikes:[[330,150]], monsters:[] },
+      "1-4":{ plats:[[150,624,120,14],[450,624,120,14]], spikes:[], monsters:[] },
+      "1-5":{ plats:[[270,640,180,14]], spikes:[], monsters:[] },
+      "1-6":{ plats:[[92,652,96,14],[232,542,96,14],[372,432,96,14],[252,322,96,14]], spikes:[], monsters:[{x1:120,x2:560,speed:2.6}] },
+      "2-1":{ plats:[[300,648,130,14]], spikes:[], monsters:[] },
+      "2-2":{ plats:[[92,652,96,14],[232,542,96,14],[372,432,96,14],[252,322,96,14]], spikes:[], monsters:[] },
+      "2-3":{ plats:[[120,640,110,14],[490,640,110,14]], spikes:[[300,170]], monsters:[] },
+      "2-4":{ plats:[[470,606,130,14]], spikes:[], monsters:[{x1:80,x2:430,speed:2.2}], item:{type:"kunci",id:"emas",x:520,y:566} },
+      "2-6":{ plats:[[120,640,100,14],[300,524,100,14],[480,640,100,14]], spikes:[], monsters:[] },
+      "2-7":{ plats:[[140,632,110,14],[440,548,110,14]], spikes:[], monsters:[] },
+      "2-8":{ plats:[[104,646,100,14],[310,556,100,14],[516,646,100,14]], spikes:[[215,90],[425,90]], monsters:[], lever:{x:340,y:556} },
+      "2-9":{ plats:[[200,642,120,14],[420,556,120,14]], spikes:[], monsters:[] },
+      "2-10":{ plats:[[290,640,140,14]], spikes:[], monsters:[] },
+      "2-11":{ plats:[[270,630,180,14]], spikes:[], monsters:[] },
+      "2-12":{ plats:[[270,640,180,14]], spikes:[], monsters:[] }
+    };
+    var MAPXY = {
+      0:{ "1":[0,1],"2":[1,1],"3":[2,1],"4":[2,0],"5":[3,0],"6":[1,2] },
+      1:{ "1":[0,1],"2":[1,1],"3":[2,1],"4":[3,1],"6":[1,0],"7":[2,0],"8":[2,2],"9":[2,3],"10":[3,3],"11":[3,0],"12":[4,3] }
+    };
+
+    function parseCSV(text){
+      var rows=[], row=[], cur="", inQ=false, i, c;
+      for(i=0;i<text.length;i++){ c=text[i];
+        if(inQ){ if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else inQ=false; } else cur+=c; }
+        else if(c==='"') inQ=true;
+        else if(c===','){ row.push(cur); cur=""; }
+        else if(c==='\n'){ row.push(cur); rows.push(row); row=[]; cur=""; }
+        else if(c!=='\r') cur+=c;
+      }
+      if(cur.length||row.length){ row.push(cur); rows.push(row); }
+      var head=rows[0], out=[];
+      for(i=1;i<rows.length;i++){ if(rows[i].length<3) continue;
+        var o={}; for(var j=0;j<head.length;j++) o[head[j]]=(rows[i][j]||"").trim();
+        out.push(o);
+      }
+      return out;
+    }
+    function parseDoor(cell){
+      if(!cell || cell==="0") return null;
+      var m = cell.match(/^(\d+)(?:L:(.+))?$/);
+      if(!m) return null;
+      return { to:parseInt(m[1],10), lock:(m[2]||null) };
+    }
+
+    var LEVELS = CSV_LEVELS.map(function(L, li){
+      var rooms={};
+      parseCSV(L.csv).forEach(function(r){
+        var no=parseInt(r.RM_NO,10);
+        var lay = LAYOUTS[(li+1)+"-"+no] || {plats:[],spikes:[],monsters:[]};
+        rooms[no]={
+          no:no,
+          up:parseDoor(r.RM_UP), dn:parseDoor(r.RM_DN),
+          lt:parseDoor(r.RM_LT), rt:parseDoor(r.RM_RT),
+          snd:r.RM_SND||"", action:r.RM_ACTION||"", search:r.RM_SEARCH||"",
+          msg:r.RM_MSG||"", win:(r.RM_MSG==="WIN"),
+          plats:lay.plats||[], spikes:lay.spikes||[],
+          monsters:(lay.monsters||[]).map(function(m){return {x1:m.x1,x2:m.x2,speed:m.speed,x:m.x1,dir:1};}),
+          item:lay.item||null, lever:lay.lever||null,
+          hidden:null
+        };
+        if(r.RM_SEARCH && r.RM_SEARCH.indexOf("pintu:")===0){
+          var p=r.RM_SEARCH.split(":");
+          rooms[no].hidden={ dir:p[1], door:{to:parseInt(p[2],10), lock:null} };
+        }
+      });
+      var startNo = Math.min.apply(null, Object.keys(rooms).map(Number));
+      return { name:L.name, rooms:rooms, start:startNo };
+    });
+
+    /* ================= Audio (WebAudio, efek sederhana) ================= */
+    var audioCtx=null, soundOn=true;
+    function beep(freq, dur, type, vol, slide){
+      if(!soundOn) return;
+      try{
+        if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+        if(audioCtx.state==="suspended") audioCtx.resume();
+        var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+        o.type=type||"square"; o.frequency.value=freq;
+        if(slide) o.frequency.exponentialRampToValueAtTime(slide, audioCtx.currentTime+dur);
+        g.gain.value=vol||0.05;
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime+dur);
+      }catch(e){}
+    }
+    var SFX={
+      jump:function(){ beep(340,0.12,"square",0.04,620); },
+      djump:function(){ beep(520,0.14,"square",0.045,900); },
+      door:function(){ beep(180,0.22,"triangle",0.06,90); },
+      key:function(){ beep(880,0.1,"square",0.05); setTimeout(function(){beep(1320,0.16,"square",0.05);},90); },
+      search:function(){ beep(660,0.09,"triangle",0.05); setTimeout(function(){beep(990,0.12,"triangle",0.05);},80); },
+      lever:function(){ beep(140,0.2,"sawtooth",0.05,240); },
+      death:function(){ beep(320,0.5,"sawtooth",0.06,55); },
+      win:function(){ [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){beep(f,0.22,"triangle",0.06);},i*130); }); },
+      locked:function(){ beep(120,0.15,"square",0.05); setTimeout(function(){beep(110,0.15,"square",0.05);},140); }
+    };
+
+    /* ================= State ================= */
+    var W=720, H=900, FLOOR_Y=824, WALL=26;
+    var canvas=document.getElementById("game"), ctx=canvas.getContext("2d");
+    var mini=document.getElementById("minimap"), mctx=mini.getContext("2d");
+    var G=null; // game state
+    var keysHeld={};
+    var holdStart={}, holdTimer={};
+    // Ketukan singkat tetap menggerakkan pemain sebentar (min. ~170ms),
+    // supaya tap cepat di keyboard/tombol tetap terasa responsif.
+    function pressDir(name){
+      keysHeld[name]=true; holdStart[name]=Date.now();
+      if(holdTimer[name]){ clearTimeout(holdTimer[name]); holdTimer[name]=null; }
+    }
+    function releaseDir(name){
+      var rem=170-(Date.now()-(holdStart[name]||0));
+      if(rem>0){ holdTimer[name]=setTimeout(function(){ keysHeld[name]=false; holdTimer[name]=null; }, rem); }
+      else keysHeld[name]=false;
+    }
+    var trans={active:false,t:0,fn:null};
+
+    function newGame(li){
+      var L=LEVELS[li];
+      G={ level:li, room:L.start, deaths:0, steps:0,
+          inv:new Set(), searched:new Set(), opened:new Set(),
+          levers:new Set(), history:[], visited:new Set([L.start]),
+          jimat:false, over:false, won:false, entryDir:"start", invuln:0 };
+      // reset monster positions
+      Object.keys(L.rooms).forEach(function(k){ L.rooms[k].monsters.forEach(function(m){ m.x=m.x1; m.dir=1; }); });
+      spawnPlayer("start");
+      showOverlay(null);
+      setMsg(room().msg || "…");
+      updateHUD(); drawMinimap();
+    }
+    function room(){ return LEVELS[G.level].rooms[G.room]; }
+    function doorOf(rm, dir){
+      if(dir==="up") return rm.up; if(dir==="dn") return rm.dn;
+      if(dir==="lt") return rm.lt; if(dir==="rt") return rm.rt;
+      if(rm.hidden && rm.hidden.dir===dir && G.searched.has(rm.no)) return rm.hidden.door;
+      return null;
+    }
+    function anyDoor(rm, dir){ // termasuk pintu tersembunyi yg belum ketahuan (utk gambar dinding utuh)
+      if(dir==="up") return rm.up; if(dir==="dn") return rm.dn;
+      if(dir==="lt") return rm.lt; if(dir==="rt") return rm.rt;
+      return null;
+    }
+
+    var P={ x:80,y:FLOOR_Y-52,w:34,h:52,vx:0,vy:0,face:1,jumps:0,ground:false,coyote:0 };
+    function platsOf(rm){
+      var list=rm.plats.map(function(p){ return {x:p[0],y:p[1],w:p[2],h:p[3]}; });
+      if(rm.up) list.push({x:296,y:214,w:128,h:16,ledge:true});
+      return list;
+    }
+    function spawnPlayer(entry){
+      G.entryDir=entry;
+      G.grace=45; // abaikan zona pintu sesaat setelah muncul, agar tidak terpental balik
+      var rm=room();
+      P.vx=0; P.vy=0; P.jumps=0;
+      if(entry==="fromLt"){ P.x=64; P.y=FLOOR_Y-P.h; }
+      else if(entry==="fromRt"){ P.x=W-64-P.w; P.y=FLOOR_Y-P.h; }
+      else if(entry==="fromUp"){ P.x=W/2-P.w/2; P.y=214-P.h; } // turun dari pintu atas -> muncul di langkan atas
+      else if(entry==="fromDn"){ P.x=W/2-P.w/2; P.y=FLOOR_Y-P.h; }
+      else { P.x=80; P.y=FLOOR_Y-P.h; }
+      G.spawn={x:P.x,y:P.y};
+    }
+
+    /* ================= Pesan & HUD ================= */
+    var msgEl=document.getElementById("msgText");
+    function setMsg(t){ msgEl.textContent=t; }
+    function updateHUD(){
+      document.getElementById("hudLevel").textContent = G? LEVELS[G.level].name.split("·")[0].trim() : "—";
+      document.getElementById("hudRoom").textContent = G? ("#"+G.room) : "—";
+      var k=[];
+      if(G){ G.inv.forEach(function(i){ k.push(i==="emas"?"🗝️ Emas":"🗝️ Perunggu"); }); if(G.jimat) k.push("🔆 Jimat"); }
+      document.getElementById("hudKeys").textContent = k.length? k.join(" ") : "—";
+      document.getElementById("hudSteps").textContent = G? G.steps : 0;
+      document.getElementById("hudDeaths").textContent = G? G.deaths : 0;
+      document.getElementById("btnBack").disabled = !(G && G.history.length && !G.over);
+    }
+    function drawMinimap(){
+      mctx.clearRect(0,0,mini.width,mini.height);
+      if(!G) return;
+      var coords=MAPXY[G.level]; if(!coords) return;
+      var cs=30, ox=18, oy=14;
+      mctx.strokeStyle="rgba(230,200,130,.25)"; mctx.lineWidth=2;
+      // garis penghubung
+      Object.keys(coords).forEach(function(k){
+        var rm=LEVELS[G.level].rooms[k]; if(!rm||!G.visited.has(+k)) return;
+        ["up","dn","lt","rt"].forEach(function(d){
+          var dr=doorOf(rm,d); if(!dr) return;
+          var c2=coords[dr.to]; if(!c2||!G.visited.has(dr.to)) return;
+          var c1=coords[k];
+          mctx.beginPath();
+          mctx.moveTo(ox+c1[0]*cs+cs/2, oy+c1[1]*cs+cs/2);
+          mctx.lineTo(ox+c2[0]*cs+cs/2, oy+c2[1]*cs+cs/2);
+          mctx.stroke();
+        });
+      });
+      Object.keys(coords).forEach(function(k){
+        if(!G.visited.has(+k)) return;
+        var c=coords[k], x=ox+c[0]*cs, y=oy+c[1]*cs;
+        var rm=LEVELS[G.level].rooms[k];
+        mctx.fillStyle = (+k===G.room) ? "#e3b83c" : (rm.win? "#7fc96b" : "#6d5f8a");
+        mctx.fillRect(x+4,y+4,cs-8,cs-8);
+        mctx.fillStyle="#0d0b12"; mctx.font="bold 13px sans-serif"; mctx.textAlign="center";
+        mctx.fillText(k, x+cs/2, y+cs/2+5);
+      });
+      mctx.fillStyle="rgba(243,234,210,.75)"; mctx.font="11px sans-serif"; mctx.textAlign="left";
+      mctx.fillText("Peta", 6, 14);
+    }
+
+    /* ================= Overlay ================= */
+    var ovMenu=document.getElementById("ovMenu"), ovDeath=document.getElementById("ovDeath"), ovWin=document.getElementById("ovWin");
+    function showOverlay(which){
+      ovMenu.hidden = which!=="menu";
+      ovDeath.hidden = which!=="death";
+      ovWin.hidden = which!=="win";
+      mini.style.display = which? "none":"block"; // peta mini hanya saat bermain
+    }
+
+    /* ================= Perpindahan ruangan ================= */
+    function doorLocked(rm, dir, door){
+      if(!door || !door.lock) return false;
+      if(door.lock==="emas" || door.lock==="perunggu"){
+        if(!G.inv.has(door.lock) && !G.opened.has(G.level+"-"+rm.no+"-"+dir)) return "key";
+        // Gerbang Emas ruang 10 juga dikunci mekanisme tuas ruang mesin
+        if(door.lock==="emas" && G.level===1 && rm.no===10 && !G.opened.has("gerbang10")) return "gate";
+        return false;
+      }
+      return !G.opened.has(door.lock); // label gerbang dari tuas
+    }
+    function lockMsg(door){
+      var lk=doorLocked(room(), "", door);
+      if(lk==="gate") return "Kuncinya pas, tapi mekanisme gerbang masih terkunci. Tarik tuas di ruang mesin berduri (ruang 8).";
+      if(door.lock==="emas"||door.lock==="perunggu")
+        return "Pintu terkunci. Butuh Kunci "+(door.lock==="emas"?"Emas":"Perunggu")+".";
+      return "Gerbang ini dikunci mekanisme tuas. Cari tuasnya di ruang mesin.";
+    }
+    function tryMove(dir){
+      if(!G || G.over || trans.active) return;
+      var rm=room(), door=doorOf(rm,dir);
+      if(!door){
+        if(rm.hidden && rm.hidden.dir===dir && !G.searched.has(rm.no))
+          setMsg("Dinding di sisi itu terasa… tidak biasa. Mungkin perlu DICARI dulu.");
+        return;
+      }
+      if(doorLocked(rm,dir,door)){
+        SFX.locked();
+        setMsg(lockMsg(door));
+        return;
+      }
+      goThrough(dir, door);
+    }
+    function goThrough(dir, door){
+      SFX.door();
+      var from=G.room;
+      trans.active=true; trans.t=0;
+      trans.fn=function(){
+        G.history.push({room:from, dir:dir});
+        G.room=door.to; G.steps++;
+        G.visited.add(door.to);
+        var entry = dir==="rt"?"fromLt": dir==="lt"?"fromRt": dir==="up"?"fromDn":"fromUp";
+        spawnPlayer(entry);
+        var rm=room();
+        if(rm.win){ winLevel(); }
+        else setMsg(rm.msg||"…");
+        updateHUD(); drawMinimap();
+      };
+    }
+    function goBack(){
+      if(!G || !G.history.length || G.over || trans.active) return;
+      var h=G.history.pop();
+      SFX.door();
+      trans.active=true; trans.t=0;
+      trans.fn=function(){
+        G.room=h.room; G.steps++;
+        var entry = h.dir==="rt"?"fromRt": h.dir==="lt"?"fromLt": h.dir==="up"?"fromUp":"fromDn";
+        spawnPlayer(entry);
+        setMsg("Kembali ke ruangan "+h.room+". "+(room().msg||""));
+        updateHUD(); drawMinimap();
+      };
+    }
+
+    /* ================= Interaksi: cari, tuas, item ================= */
+    function interact(){
+      if(!G || G.over || trans.active) return;
+      var rm=room();
+      // tuas
+      if(rm.lever && !G.levers.has(rm.no)){
+        var lx=rm.lever.x+14;
+        if(Math.abs((P.x+P.w/2)-lx)<90 && Math.abs((P.y+P.h)-rm.lever.y)<90){
+          G.levers.add(rm.no);
+          // buka semua pintu berlabel sesuai RM_ACTION
+          var label=(rm.action.split(":")[1]||"");
+          if(label) G.opened.add(label);
+          SFX.lever();
+          setMsg("KRAK! Tuas ditarik. Di kejauhan terdengar gerbang berat terbuka.");
+          return;
+        }
+      }
+      if(rm.lever && G.levers.has(rm.no)){ setMsg("Tuas sudah ditarik. Gerbangnya sudah terbuka."); return; }
+      // pencarian
+      if(rm.search && !G.searched.has(rm.no)){
+        G.searched.add(rm.no); SFX.search();
+        var s=rm.search;
+        if(s.indexOf("kunci:")===0){
+          var kid=s.split(":")[1]; G.inv.add(kid); SFX.key();
+          setMsg("Ketemu! Di balik rak roboh ada Kunci "+(kid==="emas"?"Emas":"Perunggu")+". Tersimpan di sakumu.");
+        } else if(s.indexOf("pintu:")===0){
+          setMsg("Geser… KREK! Rak buku bergeser dan membuka PINTU RAHASIA di sisi kanan!");
+        } else if(s==="jimat"){
+          G.jimat=true;
+          setMsg("Kau mengambil Jimat Cahaya. Jimat ini akan melindungimu dari satu kematian.");
+        } else {
+          setMsg("Kau memeriksa ruangan baik-baik… tidak ada apa-apa lagi di sini.");
+        }
+        updateHUD(); drawMinimap();
+        return;
+      }
+      if(rm.search && G.searched.has(rm.no)) setMsg("Sudah kau periksa ruangan ini. Tidak ada yang tertinggal.");
+      else setMsg("Tidak ada yang bisa dicari di ruangan ini.");
+    }
+    function checkItemPickup(){
+      var rm=room(); if(!rm.item) return;
+      var it=rm.item;
+      if(Math.abs((P.x+P.w/2)-it.x)<44 && Math.abs((P.y+P.h)-it.y-20)<70){
+        G.inv.add(it.id); rm.item=null; SFX.key();
+        setMsg("Kau meraih Kunci "+(it.id==="emas"?"Emas":"Perunggu")+"!");
+        updateHUD();
+      }
+    }
+
+    /* ================= Kematian & Menang ================= */
+    function die(cause){
+      if(G.invuln>0 || G.over) return;
+      if(G.jimat){
+        G.jimat=false; G.invuln=150; SFX.lever();
+        P.vy=-9; P.y-=6;
+        setMsg("Jimat Cahaya pecah dan melindungimu! Kau selamat — kali ini.");
+        updateHUD(); return;
+      }
+      G.over=true; G.deaths++; SFX.death();
+      document.getElementById("deathTitle").textContent =
+        cause==="monster" ? "Dimangsa Penghuni Gelap…" :
+        cause==="duri" ? "Tertusuk Duri Kastel…" : "Kau Gugur…";
+      document.getElementById("deathText").textContent =
+        cause==="monster" ? "Makhluk bayangan itu lebih cepat darimu. Bangkit dan coba lagi — jalannya tetap terbuka." :
+        cause==="duri" ? "Duri-duri tua ini masih tajam. Lompat lebih tinggi, pakai double jump bila perlu." :
+        "Bayangan menelanmu, tapi perjalananmu belum selesai.";
+      updateHUD();
+      setTimeout(function(){ showOverlay("death"); }, 350);
+    }
+    function winLevel(){
+      G.won=true; G.over=true; SFX.win();
+      document.getElementById("winText").textContent =
+        "Kau menembus "+LEVELS[G.level].name+" dan menyambut cahaya fajar. Langkah: "+G.steps+" · Gugur: "+G.deaths+" kali.";
+      document.getElementById("btnNextLevel").style.display = (G.level<LEVELS.length-1)? "" : "none";
+      setTimeout(function(){ showOverlay("win"); }, 300);
+    }
+
+    /* ================= Fisika & update ================= */
+    var GRAV=0.62, MOVE=3.7, JUMP=13.6, DJUMP=12.2;
+    function doJump(){
+      if(!G || G.over || trans.active) return;
+      if(P.ground || P.coyote>0){ P.vy=-JUMP; P.jumps=1; P.ground=false; P.coyote=0; SFX.jump(); }
+      else if(P.jumps<2){ P.vy=-DJUMP; P.jumps=2; SFX.djump(); spawnRing(); }
+    }
+    var rings=[];
+    function spawnRing(){ rings.push({x:P.x+P.w/2,y:P.y+P.h,r:6,a:1}); }
+
+    function update(){
+      if(!G || G.over){ return; }
+      if(trans.active){ trans.t+=0.06; if(trans.t>=1 && trans.fn){ var f=trans.fn; trans.fn=null; f(); } if(trans.t>=2){ trans.active=false; trans.t=0; } return; }
+      var rm=room();
+      // gerak horizontal
+      var want=0;
+      if(keysHeld.left) want-=1;
+      if(keysHeld.right) want+=1;
+      P.vx=want*MOVE;
+      if(want!==0) P.face=want;
+      P.x+=P.vx;
+      if(P.x<WALL) P.x=WALL;
+      if(P.x>W-WALL-P.w) P.x=W-WALL-P.w;
+      // gravitasi
+      var prevBottom=P.y+P.h;
+      P.vy+=GRAV; if(P.vy>17) P.vy=17;
+      P.y+=P.vy;
+      var wasGround=P.ground; P.ground=false;
+      // lantai
+      if(P.y+P.h>=FLOOR_Y){ P.y=FLOOR_Y-P.h; P.vy=0; P.ground=true; P.jumps=0; }
+      // platform (mendarat dari atas)
+      var plats=platsOf(rm);
+      for(var i=0;i<plats.length;i++){
+        var pl=plats[i];
+        if(P.vy>=0 && P.x+P.w>pl.x+4 && P.x<pl.x+pl.w-4){
+          var top=pl.y;
+          if(prevBottom<=top+1 && P.y+P.h>=top){ P.y=top-P.h; P.vy=0; P.ground=true; P.jumps=0; }
+        }
+      }
+      if(wasGround && !P.ground) P.coyote=7; else if(P.coyote>0) P.coyote--;
+      if(G.invuln>0) G.invuln--;
+      // monster
+      rm.monsters.forEach(function(m){
+        m.x+=m.speed*m.dir;
+        if(m.x>m.x2){ m.x=m.x2; m.dir=-1; }
+        if(m.x<m.x1){ m.x=m.x1; m.dir=1; }
+        if(G.invuln<=0 &&
+           P.x < m.x+50 && P.x+P.w > m.x+4 &&
+           P.y+P.h > FLOOR_Y-42 && P.y < FLOOR_Y) die("monster");
+      });
+      // duri
+      rm.spikes.forEach(function(s){
+        if(P.x+P.w>s[0]+8 && P.x<s[0]+s[1]-8 && P.y+P.h>FLOOR_Y-16) die("duri");
+      });
+      checkItemPickup();
+      if(G.grace>0) G.grace--;
+      // pintu kiri/kanan: sentuh zona pintu
+      var footY=P.y+P.h;
+      if(G.grace<=0 && P.x<=WALL+3 && footY>FLOOR_Y-150){
+        var d=doorOf(rm,"lt");
+        if(d && !doorLocked(rm,"lt",d)) goThrough("lt",d);
+        else if(d && doorLocked(rm,"lt",d)){ P.x=WALL+3; tryMoveHint("lt",d); }
+      }
+      if(G.grace<=0 && P.x+P.w>=W-WALL-3 && footY>FLOOR_Y-150){
+        var d2=doorOf(rm,"rt");
+        if(d2 && !doorLocked(rm,"rt",d2)) goThrough("rt",d2);
+        else if(d2 && doorLocked(rm,"rt",d2)){ P.x=W-WALL-P.w-3; tryMoveHint("rt",d2); }
+      }
+      // pintu atas: sentuh zona di langkan
+      if(G.grace<=0 && rm.up && P.x+P.w>310 && P.x<410 && P.y<214 && footY<=216){
+        if(!doorLocked(rm,"up",rm.up)) goThrough("up",rm.up);
+        else tryMoveHint("up",rm.up);
+      }
+      // cincin double jump
+      rings=rings.filter(function(r){ r.r+=2.4; r.a-=0.06; return r.a>0; });
+    }
+    var lockHintCd=0;
+    function tryMoveHint(dir, door){
+      var now=Date.now(); if(now-lockHintCd<1600) return; lockHintCd=now;
+      SFX.locked();
+      setMsg(lockMsg(door));
+    }
+
+    /* ================= Gambar ================= */
+    var brickPat=null;
+    function makeBrick(){
+      var c=document.createElement("canvas"); c.width=c.height=96;
+      var b=c.getContext("2d");
+      b.fillStyle="#241d31"; b.fillRect(0,0,96,96);
+      b.strokeStyle="rgba(0,0,0,.45)"; b.lineWidth=3;
+      for(var y=0;y<=96;y+=24){ b.beginPath(); b.moveTo(0,y); b.lineTo(96,y); b.stroke(); }
+      for(var r2=0;r2<4;r2++){ var off=(r2%2)*32;
+        for(var x=-32;x<96;x+=64){ b.beginPath(); b.moveTo(x+off,r2*24); b.lineTo(x+off,r2*24+24); b.stroke(); } }
+      b.fillStyle="rgba(255,240,200,.05)"; b.fillRect(0,0,96,10);
+      brickPat=ctx.createPattern(c,"repeat");
+    }
+    makeBrick();
+    var flick=0;
+    function drawDoor(x,y,w,h,opts){
+      opts=opts||{};
+      ctx.save();
+      ctx.fillStyle= opts.locked? "#3a2c14" : "#120d1e";
+      ctx.beginPath();
+      ctx.moveTo(x,y+h); ctx.lineTo(x,y+14);
+      ctx.quadraticCurveTo(x+w/2,y-16,x+w,y+14);
+      ctx.lineTo(x+w,y+h); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle= opts.gold? "#e3b83c" : (opts.hidden? "#8a7a55" : "#7a6a9a");
+      ctx.lineWidth=4; ctx.stroke();
+      if(opts.locked){
+        ctx.fillStyle="#e3b83c";
+        ctx.beginPath(); ctx.arc(x+w/2,y+h/2,8,0,7); ctx.fill();
+        ctx.fillRect(x+w/2-2.5,y+h/2,5,12);
+      } else {
+        var grd=ctx.createRadialGradient(x+w/2,y+h/2,4,x+w/2,y+h/2,w);
+        grd.addColorStop(0,"rgba(150,200,255,.35)"); grd.addColorStop(1,"rgba(150,200,255,0)");
+        ctx.fillStyle=grd; ctx.fillRect(x-w/2,y,w*2,h);
+      }
+      ctx.restore();
+    }
+    function drawTorch(x,y){
+      var f=Math.sin(flick*0.3+x)*2;
+      ctx.fillStyle="#5a4020"; ctx.fillRect(x-3,y,6,20);
+      var g=ctx.createRadialGradient(x,y-6+f,2,x,y-6+f,34);
+      g.addColorStop(0,"rgba(255,190,80,.85)"); g.addColorStop(1,"rgba(255,120,30,0)");
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y-6+f,34,0,7); ctx.fill();
+      ctx.fillStyle="#ffb84d";
+      ctx.beginPath(); ctx.ellipse(x,y-8+f,5,10,0,0,7); ctx.fill();
+      ctx.fillStyle="#fff0b8";
+      ctx.beginPath(); ctx.ellipse(x,y-6+f,2.4,5,0,0,7); ctx.fill();
+    }
+    function drawPlayer(){
+      if(G.invuln>0 && Math.floor(flick/4)%2===0) return; // kedip kebal
+      var x=P.x, y=P.y;
+      ctx.save();
+      ctx.translate(x+P.w/2, y);
+      ctx.scale(P.face,1);
+      // jubah
+      ctx.fillStyle="#3d2b5c";
+      ctx.beginPath();
+      ctx.moveTo(-13,52); ctx.quadraticCurveTo(-16,20,-8,10);
+      ctx.lineTo(8,10); ctx.quadraticCurveTo(16,20,13,52);
+      ctx.quadraticCurveTo(0,46,-13,52); ctx.fill();
+      // sabuk & kantong kunci
+      ctx.fillStyle="#c9971c"; ctx.fillRect(-11,32,22,4);
+      // kepala + tudung
+      ctx.fillStyle="#4a3572";
+      ctx.beginPath(); ctx.arc(0,4,13,Math.PI,0); ctx.lineTo(13,12); ctx.lineTo(-13,12); ctx.closePath(); ctx.fill();
+      ctx.fillStyle="#f2d5b8"; ctx.beginPath(); ctx.arc(0,8,9.5,0,7); ctx.fill();
+      // mata
+      ctx.fillStyle="#241d31"; ctx.fillRect(2.5,6,3,4.4);
+      // syal
+      ctx.fillStyle="#b4551d"; ctx.fillRect(-10,15,20,5);
+      ctx.fillRect(-14,15,5,13);
+      // kaki saat berlari
+      ctx.fillStyle="#241d31";
+      var step=(Math.abs(P.vx)>0 && P.ground)? Math.sin(flick*0.6)*5 : 0;
+      ctx.fillRect(-9+step,50,7,4); ctx.fillRect(3-step,50,7,4);
+      ctx.restore();
+      // cincin double jump
+      rings.forEach(function(r){
+        ctx.strokeStyle="rgba(150,210,255,"+r.a+")"; ctx.lineWidth=3;
+        ctx.beginPath(); ctx.ellipse(r.x,r.y,r.r,r.r*0.36,0,0,7); ctx.stroke();
+      });
+    }
+    function drawMonster(m){
+      var x=m.x, y=FLOOR_Y-44;
+      ctx.save();
+      ctx.fillStyle="rgba(10,6,18,.92)";
+      ctx.beginPath();
+      ctx.moveTo(x,y+44);
+      ctx.quadraticCurveTo(x-4,y+6,x+14,y+2);
+      ctx.quadraticCurveTo(x+27,y-8,x+40,y+2);
+      ctx.quadraticCurveTo(x+58,y+6,x+54,y+44);
+      ctx.closePath(); ctx.fill();
+      // mata merah
+      var look=m.dir*4;
+      ctx.fillStyle="#ff4747";
+      ctx.beginPath(); ctx.arc(x+20+look,y+18,3.6,0,7); ctx.fill();
+      ctx.beginPath(); ctx.arc(x+34+look,y+18,3.6,0,7); ctx.fill();
+      // taring
+      ctx.fillStyle="#e8e2d4";
+      ctx.beginPath(); ctx.moveTo(x+22,y+28); ctx.lineTo(x+26,y+28); ctx.lineTo(x+24,y+34); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x+30,y+28); ctx.lineTo(x+34,y+28); ctx.lineTo(x+32,y+34); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    function draw(){
+      flick++;
+      ctx.clearRect(0,0,W,H);
+      // latar bata
+      ctx.fillStyle=brickPat; ctx.fillRect(0,0,W,H);
+      var vg=ctx.createRadialGradient(W/2,H/2,200,W/2,H/2,720);
+      vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,"rgba(0,0,0,.55)");
+      if(!G){ ctx.fillStyle=vg; ctx.fillRect(0,0,W,H); requestAnimationFrame(loop); return; }
+      var rm=room();
+      // jendela cahaya untuk ruang fajar/win
+      if(rm.win){
+        var lg=ctx.createLinearGradient(0,0,0,H);
+        lg.addColorStop(0,"rgba(255,190,90,.28)"); lg.addColorStop(1,"rgba(255,140,60,.05)");
+        ctx.fillStyle=lg; ctx.fillRect(0,0,W,H);
+      }
+      drawTorch(120,300); drawTorch(W-120,300);
+      // platform
+      var plats=platsOf(rm);
+      plats.forEach(function(pl){
+        ctx.fillStyle="#4c3d63"; ctx.fillRect(pl.x,pl.y,pl.w,pl.h);
+        ctx.fillStyle="#6d5a8f"; ctx.fillRect(pl.x,pl.y,pl.w,4);
+        ctx.fillStyle="rgba(0,0,0,.35)"; ctx.fillRect(pl.x,pl.y+pl.h,pl.w,5);
+      });
+      // lantai
+      ctx.fillStyle="#372b4a"; ctx.fillRect(0,FLOOR_Y,W,H-FLOOR_Y);
+      ctx.fillStyle="#5a487a"; ctx.fillRect(0,FLOOR_Y,W,5);
+      ctx.strokeStyle="rgba(0,0,0,.4)"; ctx.lineWidth=2;
+      for(var fx=40;fx<W;fx+=64){ ctx.beginPath(); ctx.moveTo(fx,FLOOR_Y+6); ctx.lineTo(fx,H); ctx.stroke(); }
+      // duri
+      rm.spikes.forEach(function(s){
+        ctx.fillStyle="#cfd4dc";
+        for(var sx=s[0]; sx<s[0]+s[1]-6; sx+=16){
+          ctx.beginPath(); ctx.moveTo(sx,FLOOR_Y); ctx.lineTo(sx+8,FLOOR_Y-22); ctx.lineTo(sx+16,FLOOR_Y); ctx.closePath(); ctx.fill();
+        }
+        ctx.fillStyle="rgba(0,0,0,.3)"; ctx.fillRect(s[0],FLOOR_Y-3,s[1],4);
+      });
+      // item kunci
+      if(rm.item){
+        var bob=Math.sin(flick*0.08)*4;
+        ctx.save(); ctx.translate(rm.item.x, rm.item.y+bob);
+        ctx.strokeStyle="#e3b83c"; ctx.lineWidth=5;
+        ctx.beginPath(); ctx.arc(-8,0,8,0,7); ctx.stroke();
+        ctx.fillStyle="#e3b83c"; ctx.fillRect(0,-3,24,6);
+        ctx.fillRect(15,3,5,9); ctx.fillRect(22,3,5,7);
+        ctx.restore();
+      }
+      // tuas
+      if(rm.lever){
+        var on=G.levers.has(rm.no), lx=rm.lever.x, ly=rm.lever.y;
+        ctx.fillStyle="#5a4020"; ctx.fillRect(lx,ly-6,28,10);
+        ctx.strokeStyle= on? "#7fc96b":"#c94f2e"; ctx.lineWidth=5;
+        ctx.beginPath(); ctx.moveTo(lx+14,ly-4);
+        ctx.lineTo(lx+14+(on?16:-16), ly-34); ctx.stroke();
+        ctx.fillStyle= on? "#7fc96b":"#c94f2e";
+        ctx.beginPath(); ctx.arc(lx+14+(on?16:-16), ly-36, 6,0,7); ctx.fill();
+      }
+      // titik pencarian (berkilau) bila belum dicari
+      if(rm.search && !G.searched.has(rm.no)){
+        var sx2=W-120, sy2=FLOOR_Y-70+Math.sin(flick*0.1)*3;
+        if(rm.search.indexOf("pintu:")===0){ sx2=W-70; sy2=FLOOR_Y-120; }
+        if(rm.search==="jimat"){ sx2=W/2; sy2=560; }
+        ctx.fillStyle="rgba(255,230,150,"+(0.6+0.4*Math.sin(flick*0.15))+")";
+        ctx.beginPath(); ctx.arc(sx2,sy2,5,0,7); ctx.fill();
+        ctx.font="12px sans-serif"; ctx.textAlign="center";
+        ctx.fillText("✦", sx2, sy2-10);
+      }
+      if(rm.search==="jimat" && !G.searched.has(rm.no)){
+        ctx.save(); ctx.translate(W/2,596);
+        ctx.fillStyle="#ffd968"; ctx.beginPath(); ctx.arc(0,0,13,0,7); ctx.fill();
+        ctx.fillStyle="#b4551d"; ctx.font="bold 15px sans-serif"; ctx.textAlign="center"; ctx.fillText("✦",0,5);
+        ctx.restore();
+      }
+      // ===== pintu =====
+      var d;
+      d=doorOf(rm,"lt"); if(d) drawDoor(0,FLOOR_Y-138,44,138,{locked:doorLocked(rm,"lt",d), gold:d.lock==="emas"});
+      d=doorOf(rm,"rt"); if(d) drawDoor(W-44,FLOOR_Y-138,44,138,{locked:doorLocked(rm,"rt",d), gold:d.lock==="emas"});
+      if(rm.hidden && !G.searched.has(rm.no)){
+        // rak buku menutupi pintu rahasia
+        ctx.fillStyle="#4a3220"; ctx.fillRect(W-52,FLOOR_Y-150,52,150);
+        ctx.fillStyle="#6b4a2c"; ctx.fillRect(W-52,FLOOR_Y-150,52,8);
+        for(var bxi=0;bxi<4;bxi++){ ctx.fillStyle=["#7a3b2e","#2e4a7a","#3f6b35","#7a622e"][bxi]; ctx.fillRect(W-46+bxi*11,FLOOR_Y-138,8,44); ctx.fillRect(W-46+bxi*11,FLOOR_Y-88,8,44); }
+      }
+      d=doorOf(rm,"up"); if(d) drawDoor(318,84,84,130,{locked:doorLocked(rm,"up",d), gold:d.lock==="emas"});
+      d=doorOf(rm,"dn"); if(d){
+        // lubang tangga turun di lantai tengah
+        ctx.fillStyle="#0a0714"; ctx.fillRect(318,FLOOR_Y,84,26);
+        ctx.fillStyle="#8a7a55";
+        for(var st=0;st<3;st++) ctx.fillRect(326+st*10,FLOOR_Y+4+st*7,68-st*20,4);
+        ctx.fillStyle="rgba(243,234,210,.8)"; ctx.font="bold 13px sans-serif"; ctx.textAlign="center";
+        ctx.fillText("▼ turun", 360, FLOOR_Y-10);
+      }
+      // label nomor ruangan
+      ctx.fillStyle="rgba(243,234,210,.55)"; ctx.font="13px sans-serif"; ctx.textAlign="left";
+      ctx.fillText("Ruangan "+rm.no+(rm.win?" · Pintu Fajar":""), 14, 26);
+      if(rm.win){
+        ctx.fillStyle="#ffd968"; ctx.font="bold 19px Georgia,serif"; ctx.textAlign="center";
+        ctx.fillText("✦ CAHAYA FAJAR ✦", W/2, 300);
+      }
+      // monster & pemain
+      rm.monsters.forEach(drawMonster);
+      drawPlayer();
+      ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+      // transisi fade
+      if(trans.active){
+        var a = trans.t<1 ? trans.t : Math.max(0,2-trans.t);
+        ctx.fillStyle="rgba(0,0,0,"+Math.min(1,a)+")"; ctx.fillRect(0,0,W,H);
+      }
+      requestAnimationFrame(loop);
+    }
+    function loop(){ update(); draw(); }
+
+    /* ================= Input ================= */
+    function bindHold(id, on, off){
+      var el=document.getElementById(id);
+      var start=function(e){ e.preventDefault(); el.classList.add("held"); on(); };
+      var end=function(e){ if(e) e.preventDefault(); el.classList.remove("held"); if(off) off(); };
+      el.addEventListener("pointerdown",start);
+      el.addEventListener("pointerup",end);
+      el.addEventListener("pointerleave",end);
+      el.addEventListener("pointercancel",end);
+    }
+    bindHold("btnLeft", function(){ pressDir("left"); }, function(){ releaseDir("left"); });
+    bindHold("btnRight", function(){ pressDir("right"); }, function(){ releaseDir("right"); });
+    bindHold("btnJump", function(){ doJump(); });
+    bindHold("btnDown", function(){ keysHeld.down=true; tryDown(); });
+    document.getElementById("btnSearch").addEventListener("click", function(){ interact(); });
+    function tryDown(){
+      if(!G || G.over) return;
+      var rm=room();
+      if(rm.dn && P.x+P.w>300 && P.x<420 && P.ground) tryMove("dn");
+      else if(rm.dn) setMsg("Berdirilah di atas lubang tangga tengah ruangan, lalu tekan ▼ untuk turun.");
+    }
+    window.addEventListener("keydown", function(e){
+      var k=e.key;
+      if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"," "].indexOf(k)>=0) e.preventDefault();
+      if(k==="ArrowLeft"||k==="a"||k==="A") pressDir("left");
+      else if(k==="ArrowRight"||k==="d"||k==="D") pressDir("right");
+      else if(k===" "||k==="w"||k==="W"||k==="ArrowUp"){ if(!e.repeat) doJump(); }
+      else if(k==="ArrowDown"||k==="s"||k==="S"){ if(!e.repeat) tryDown(); }
+      else if(k==="e"||k==="E"||k==="f"||k==="F"){ if(!e.repeat) interact(); }
+      else if(k==="b"||k==="B"){ if(!e.repeat) goBack(); }
+      else if(k==="r"||k==="R"){ if(!e.repeat && G) newGame(G.level); }
+    });
+    window.addEventListener("keyup", function(e){
+      var k=e.key;
+      if(k==="ArrowLeft"||k==="a"||k==="A") releaseDir("left");
+      if(k==="ArrowRight"||k==="d"||k==="D") releaseDir("right");
+    });
+    // swipe di atas canvas
+    var tsX=0, tsY=0, tsT=0;
+    canvas.addEventListener("touchstart", function(e){
+      var t=e.changedTouches[0]; tsX=t.clientX; tsY=t.clientY; tsT=Date.now();
+    }, {passive:true});
+    canvas.addEventListener("touchend", function(e){
+      var t=e.changedTouches[0], dx=t.clientX-tsX, dy=t.clientY-tsY;
+      if(Date.now()-tsT>600) return;
+      if(Math.abs(dx)<36 && Math.abs(dy)<36){ return; }
+      if(Math.abs(dx)>Math.abs(dy)){
+        if(dx>0){ keysHeld.right=true; setTimeout(function(){keysHeld.right=false;},260); }
+        else { keysHeld.left=true; setTimeout(function(){keysHeld.left=false;},260); }
+      } else {
+        if(dy<0) doJump(); else tryDown();
+      }
+    }, {passive:true});
+
+    /* ================= Tombol UI ================= */
+    document.querySelectorAll(".lvlcard").forEach(function(b){
+      b.addEventListener("click", function(){ newGame(parseInt(b.getAttribute("data-level"),10)); SFX.door(); });
+    });
+    document.getElementById("btnMenu").addEventListener("click", function(){ showOverlay("menu"); });
+    document.getElementById("btnRestart").addEventListener("click", function(){ if(G) newGame(G.level); });
+    document.getElementById("btnBack").addEventListener("click", goBack);
+    document.getElementById("btnRespawn").addEventListener("click", function(){
+      G.over=false; showOverlay(null);
+      P.x=G.spawn.x; P.y=G.spawn.y; P.vx=0; P.vy=0; G.invuln=60; G.grace=45;
+      setMsg("Kau bangkit kembali di ruangan "+G.room+". Ayo, coba lagi.");
+    });
+    document.getElementById("btnDeathRestart").addEventListener("click", function(){ newGame(G.level); });
+    document.getElementById("btnNextLevel").addEventListener("click", function(){ newGame(Math.min(G.level+1, LEVELS.length-1)); });
+    document.getElementById("btnWinMenu").addEventListener("click", function(){ showOverlay("menu"); });
+    document.getElementById("btnSound").addEventListener("click", function(){
+      soundOn=!soundOn; this.textContent="Suara: "+(soundOn?"Nyala":"Mati");
+      if(soundOn) SFX.key();
+    });
+
+    showOverlay("menu");
+    requestAnimationFrame(loop);
+    </script>
+  </body>
+</html>
